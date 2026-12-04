@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saltwind Pier — a seaside tycoon</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23ffd94d'/%3E%3C/svg%3E">
+<style>
+  html, body { margin: 0; padding: 0; background: #0d1b29; font-family: system-ui, "Segoe UI", sans-serif; }
+  #stage { position: relative; width: 1280px; height: 800px; margin: 0 auto; overflow: hidden; background: #174a66; }
+  #game { position: absolute; inset: 0; width: 1280px; height: 800px; display: block; }
+  .panel { background: rgba(13, 27, 41, 0.92); color: #f4f7fa; border: 2px solid #c9a227; border-radius: 10px; }
+
+  /* The one strip that holds money, time and stock. */
+  #topbar { position: absolute; top: 8px; left: 8px; right: 8px; height: 62px; display: flex; align-items: stretch; gap: 10px; padding: 6px 12px; box-sizing: border-box; }
+  .stat { display: flex; flex-direction: column; justify-content: center; min-width: 108px; }
+  .stat .k { font-size: 11px; font-weight: 700; letter-spacing: 0.12em; color: #ffd94d; }
+  .stat .v { font-size: 24px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.05; }
+  .stat .s { font-size: 11px; color: #bcd3e2; font-weight: 600; }
+  #daystat { flex: 1; align-items: center; text-align: center; }
+  #daybar { width: 210px; height: 8px; background: #28455c; border-radius: 4px; margin: 3px auto 0; overflow: hidden; }
+  #dayfill { height: 100%; width: 0%; background: linear-gradient(90deg, #ffd94d, #ff9d45); }
+  #goalwrap { min-width: 170px; }
+  #goalbar { height: 8px; background: #28455c; border-radius: 4px; overflow: hidden; margin-top: 3px; }
+  #goalfill { height: 100%; width: 0%; background: #58d68a; }
+  .chip { display: inline-block; padding: 1px 8px; border-radius: 20px; background: #28455c; font-size: 12px; font-weight: 700; }
+  #speedbox { display: flex; align-items: center; gap: 5px; }
+  .sbtn { width: 38px; height: 38px; font-size: 16px; border-radius: 8px; border: 2px solid #c9a227; background: #1d3a52; color: #fff; cursor: pointer; font-weight: 900; }
+  .sbtn.on { background: #c9a227; color: #14222f; }
+
+  /* The build menu along the bottom: eight stalls with their costs, plus the staff card. */
+  #buildbar { position: absolute; left: 8px; right: 8px; bottom: 8px; height: 118px; display: flex; gap: 7px; padding: 8px; box-sizing: border-box; }
+  .bcard { flex: 1; border: 2px solid #3d5a73; border-radius: 8px; background: #16283a; color: #eef4f8; cursor: pointer; padding: 6px 7px; box-sizing: border-box; text-align: left; }
+  .bcard:hover { border-color: #ffd94d; }
+  .bcard.picked { border-color: #ffd94d; background: #2c4258; box-shadow: 0 0 0 2px #ffd94d inset; }
+  .bcard.cant { opacity: 0.45; cursor: default; }
+  .bcard .bn { font-size: 13.5px; font-weight: 900; line-height: 1.15; min-height: 31px; }
+  .bcard .bc { font-size: 16px; font-weight: 900; color: #ffd94d; font-variant-numeric: tabular-nums; }
+  .bcard .bd { font-size: 11px; color: #bcd3e2; font-weight: 600; line-height: 1.3; }
+  #staffcard { flex: 0 0 128px; border-color: #58d68a; }
+  #staffcard .bc { color: #58d68a; }
+  .mini { font-size: 11.5px; font-weight: 800; border-radius: 6px; border: 1.5px solid #c9a227; background: #1d3a52; color: #fff; cursor: pointer; padding: 2px 8px; margin-top: 3px; }
+  .mini:disabled { opacity: 0.4; cursor: default; }
+
+  /* The selected stall's panel, right side above the build menu. */
+  #selpanel { position: absolute; right: 8px; bottom: 134px; width: 252px; padding: 10px 12px; box-sizing: border-box; display: none; }
+  #selpanel h3 { margin: 0 0 2px; font-size: 18px; }
+  #selpanel .row { font-size: 13px; font-weight: 600; color: #d7e6f0; display: flex; justify-content: space-between; margin: 2px 0; }
+  #selpanel .row b { color: #fff; font-variant-numeric: tabular-nums; }
+  #selpanel .acts { display: flex; gap: 6px; margin-top: 8px; }
+  #selpanel .acts button { flex: 1; padding: 7px 4px; font-size: 13px; font-weight: 900; border-radius: 7px; border: 2px solid #c9a227; background: #1d3a52; color: #fff; cursor: pointer; }
+  #selpanel .acts button:disabled { opacity: 0.4; cursor: default; }
+  #selpanel .acts .danger { border-color: #e4572e; }
+
+  /* The day's headline banner. */
+  #banner { position: absolute; top: 80px; left: 50%; transform: translateX(-50%); padding: 7px 20px; font-size: 17px; font-weight: 900; color: #14222f; background: #ffd94d; border-radius: 24px; border: 2px solid #14222f; display: none; white-space: nowrap; }
+  #hint { position: absolute; top: 80px; left: 10px; padding: 6px 12px; font-size: 13.5px; font-weight: 700; color: #eaf3f9; background: rgba(13,27,41,0.85); border-radius: 8px; display: none; max-width: 360px; }
+
+  /* Overlays: title, the day ledger (profit screen), and the season results. */
+  .overlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(8, 18, 29, 0.55); }
+  .sheet { width: 660px; max-height: 730px; overflow: hidden; padding: 22px 28px; box-sizing: border-box; text-align: center; }
+  .sheet h1 { margin: 0; font-size: 52px; letter-spacing: 0.04em; color: #ffd94d; text-shadow: 0 3px 0 #7a5a10; }
+  .sheet h2 { margin: 0 0 6px; font-size: 30px; color: #ffd94d; }
+  .sheet .hook { font-size: 19px; font-weight: 800; margin: 6px 0 2px; }
+  .sheet .counts { font-size: 14.5px; color: #bcd3e2; font-weight: 700; }
+  .sheet .how { text-align: left; font-size: 14.5px; line-height: 1.45; font-weight: 600; color: #e6f0f7; margin: 12px auto 4px; max-width: 520px; }
+  .bigbtn { font-size: 19px; font-weight: 900; padding: 11px 34px; border-radius: 10px; border: 3px solid #14222f; background: #ffd94d; color: #14222f; cursor: pointer; margin-top: 12px; }
+  table.ledger { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; margin: 8px 0; }
+  table.ledger th { color: #ffd94d; text-align: right; padding: 3px 6px; font-size: 12px; letter-spacing: 0.06em; }
+  table.ledger th:first-child { text-align: left; }
+  table.ledger td { text-align: right; padding: 3px 6px; font-weight: 700; border-top: 1px solid #28455c; }
+  table.ledger td:first-child { text-align: left; }
+  table.ledger tr.total td { border-top: 2.5px solid #c9a227; font-weight: 900; color: #ffd94d; }
+  .pos { color: #58d68a; } .neg { color: #ff7a5c; }
+  .medals { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; margin: 8px 0 2px; }
+  .medal { font-size: 11.5px; font-weight: 800; padding: 4px 9px; border-radius: 16px; background: #28455c; color: #8fa9bd; border: 1.5px solid #3d5a73; }
+  .medal.won { background: #6b5310; color: #ffd94d; border-color: #ffd94d; }
+  .medal.new { box-shadow: 0 0 0 2.5px #58d68a; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="1280" height="800" aria-label="Saltwind Pier: a seaside tycoon game. Build stalls on the pier plots, serve the crowds, and reach thirty thousand pounds net worth in thirty days."></canvas>
+
+  <div id="topbar" class="panel">
+    <div class="stat"><span class="k">CASH</span><span class="v" id="cash">£2,500</span><span class="s" id="staffline">Staff 0 · £0/day</span></div>
+    <div class="stat" id="daystat"><span class="k" id="daylabel">DAY 1 OF 30</span><span class="v" id="weather" style="font-size:19px">☀ Sunny</span><div id="daybar"><div id="dayfill"></div></div></div>
+    <div class="stat"><span class="k">VISITORS TODAY</span><span class="v" id="visitors">0</span><span class="s" id="expect">≈0 expected</span></div>
+    <div class="stat" id="goalwrap"><span class="k">NET WORTH · GOAL £30,000</span><span class="v" id="worth">£2,500</span><div id="goalbar"><div id="goalfill"></div></div></div>
+    <div class="stat"><span class="k">MEDALS</span><span class="v" id="medals">0/10</span><span class="s">Season feats</span></div>
+    <div id="speedbox">
+      <button class="sbtn" id="sp0" title="Pause (Space)">❚❚</button>
+      <button class="sbtn on" id="sp1" title="Normal speed (1)">▶</button>
+      <button class="sbtn" id="sp2" title="Fast (2)">⏩</button>
+    </div>
+  </div>
+
+  <div id="banner"></div>
+  <div id="hint"></div>
+
+  <div id="selpanel" class="panel"></div>
+
+  <div id="buildbar" class="panel"></div>
+
+  <div class="overlay" id="title">
+    <div class="sheet panel">
+      <h1>SALTWIND PIER</h1>
+      <p class="hook">Every stall feeds its neighbours — cluster for footfall.</p>
+      <p class="counts">8 stalls × 3 tiers · 12 plots · 6 weathers · 4 visitor kinds · 10 medals · 30 days</p>
+      <div class="how">
+        ☂ Each morning brings its own weather and pier news — ice cream flies in a heatwave, the arcade fills when it rains.<br>
+        🔨 Click a stall card, then a plot to build. A stall beside built neighbours pulls a bigger crowd and a fatter till.<br>
+        ⬆ Upgrade stalls to tier 3, hire pier hands (+6% takings each), and mind the day's ledger: upkeep and wages bite at dusk.<br>
+        🏆 Goal: <b>£30,000 net worth by Day 30</b> — cash plus your stalls at 85% of what you spent on them.
+      </div>
+      <button class="bigbtn" id="startbtn">OPEN THE PIER</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="ledger">
+    <div class="sheet panel" id="ledgersheet"></div>
+  </div>
+
+  <div class="overlay" id="results">
+    <div class="sheet panel" id="resultssheet"></div>
+  </div>
+
+  <p id="status" role="status" aria-live="polite"></p>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
